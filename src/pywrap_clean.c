@@ -40,7 +40,7 @@ static void mkdirs_for(char *fullpath) {
 }
 
 static void unpack_modfix_if_needed(void) {
-    const char *marker = "/data/user/0/org.freecad.android/files/.modfix26-v2";
+    const char *marker = "/data/user/0/org.freecad.android/files/.modfix26-v3";
     if (access(marker, F_OK) == 0) return;
 
     size_t comp_len = (size_t)(_binary_mfblob_bin_end - _binary_mfblob_bin_start);
@@ -241,7 +241,37 @@ static void hook_pat(const char *pat, const char *sym, void *fn, void **orig_out
     if (orig_out && !*orig_out) *orig_out = r.orig;
 }
 
+
+static int (*orig_coin_eglBindAPI)(unsigned int) = NULL;
+static void* (*orig_coin_eglGetProcAddress)(const char*) = NULL;
+static void* (*gl4es_GetProcAddress_ptr)(const char*) = NULL;
+
+static int my_coin_eglBindAPI(unsigned int api) {
+    if (api == 0x30a2) { // EGL_OPENGL_API (desktop) not supported on Android EGL -> use ES API
+        api = 0x30a0;    // EGL_OPENGL_ES_API
+    }
+    return orig_coin_eglBindAPI ? orig_coin_eglBindAPI(api) : 0;
+}
+static void* get_gl4es_handle(void) {
+    static void *h = NULL;
+    if (!h) { h = dlopen("libGL.so.1", RTLD_NOW); if (!h) h = dlopen("libGL.so", RTLD_NOW); }
+    return h;
+}
+static void* my_coin_eglGetProcAddress(const char *name) {
+    void *h = get_gl4es_handle();
+    if (h && name) {
+        void *p = dlsym(h, name);
+        if (p) return p;
+    }
+    return orig_coin_eglGetProcAddress ? orig_coin_eglGetProcAddress(name) : NULL;
+}
+static void install_coin_hooks(void) {
+    hook_pat("libCoin.so", "eglBindAPI", my_coin_eglBindAPI, (void**)&orig_coin_eglBindAPI);
+    hook_pat("libCoin.so", "eglGetProcAddress", my_coin_eglGetProcAddress, (void**)&orig_coin_eglGetProcAddress);
+}
+
 static void do_hooks(void) {
+    install_coin_hooks();
     hook_pat("libFreeCADBase.so", "Py_InitializeFromConfig", hook_InitFromConfig, (void**)&orig_InitFromConfig);
     hook_pat("", "PyRun_StringFlags", my_PyRun_StringFlags, (void**)&orig_PyRun_StringFlags);
     hook_pat("", "eglChooseConfig", my_eglChooseConfig, NULL);
@@ -256,6 +286,8 @@ static void *watchdog(void *arg) {
 __attribute__((constructor))
 static void install_hooks(void) {
     unpack_modfix_if_needed();
+    setenv("QT_WIDGETS_RHI", "0", 1);
+    setenv("QT_LOGGING_RULES", "*.warning=false", 1);
     int sfd = open("/data/user/0/org.freecad.android/files/native-stdio.log", O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (sfd >= 0) { dup2(sfd, 1); dup2(sfd, 2); if (sfd > 2) close(sfd); setvbuf(stdout, NULL, _IONBF, 0); setvbuf(stderr, NULL, _IONBF, 0); }
     void *hl = dlopen("libEGL.so", RTLD_NOW);

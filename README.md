@@ -19,7 +19,8 @@
 
 - APK 见 GitHub Releases（`FreeCAD-26.3-android-arm64-fixed.apk`）。本包使用统一调试签名（证书 SHA-256：`9c0dbe75bdd9397ed171b8562105d9d51e814753ef9b488634cf0fb60524f066`），同签名可直接 `adb install -r` 覆盖保数据。
 - 首次冷启动会自动解压约 2870 个 Mod Python 文件（几秒），之后秒开。Android 17 若弹 16KB 提示点“不再显示”即可。
-- 已知小项：可选的 `WizardShaft` 因未内置 `numpy` 跳过，不影响建模主界面与工作台。
+- 后续 v27–v29 修复：为 `libCoin.so` 增加 `eglBindAPI` 映射（桌面 `EGL_OPENGL_API` 映射到 `EGL_OPENGL_ES_API`）与 `eglGetProcAddress` 重定向到 gl4es `dlsym` 函数表，解决打开样例 3D 文档时 Coin `cc_glglue` 函数指针为空导致的 SIGSEGV；内嵌补充 `CAM/Fem/BIM` 缺失的工作台图标（标记 `.modfix26-v3`）。
+- 当前已知小项：可选 `WizardShaft` 因未内置 `numpy` 跳过；部分 Draft `hasattr` 会打印 `bad any cast` Python 属性异常堆栈但不影响进程存活。
 
 ## 复现构建
 
