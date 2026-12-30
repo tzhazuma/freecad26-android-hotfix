@@ -12,7 +12,7 @@
    - `libpywrap` 调 `src/paths_fix.cpp` 直接修正 `_appDirs` 的 `homePath`(+0x8) 与 `resourceDir`(+0xb0) `std::string` 成员指向 `/data/user/0/org.freecad.android/files` 与其 `share` 子目录（同时 `App.ConfigSet('AppHomePath', ...)`）。
    - 内置工作台 `Icon` 为 `None` 导致 `Gui::Application::workbenchIcon` 的 `Py::String` 校验抛 `Py::TypeError`；`libpywrap` 在 `FreeCADGuiInit.py` 执行前规范化工作台 `Icon` 为字符串并安全激活工作台。
 6. **上游包缺失 Mod Python 与 Qt 资源文件**：
-   - 上游 APK 内 `Init.py`/`InitGui.py` 数量为 0，Pivy 缺 SWIG 生成的 `coin.py`，也缺 `typing_extensions.py`。修复：把上游 tag `26.3` 全部 `src/Mod` `.py`/`.ui`、Pivy 0.6.12 编译产物的 `coin.py`（缺失的桌面 GL/HAVE 宏常量已加安全回退）及 `typing_extensions.py` 内嵌到 `libpywrap.so`（gzip tar 经 `.incbin` 链接进 `.rodata`），首次启动自动解包到应用 `files/`（标记 `.modfix26-v2`）。
+   - 上游 APK 内 `Init.py`/`InitGui.py` 数量为 0，Pivy 缺 SWIG 生成的 `coin.py`，也缺 `typing_extensions.py`。修复：把上游 tag `26.3` 全部 `src/Mod` `.py`/`.ui`、Pivy 0.6.12 编译产物的 `coin.py`（缺失的桌面 GL/HAVE 宏常量已加安全回退）及 `typing_extensions.py` 内嵌到 `libpywrap.so`（gzip tar 经 `.incbin` 链接进 `.rodata`），首次启动自动解包到应用 `files/`（标记 `.modfix26-v3`）。
    - `:/ui/...` Qt 资源缺失导致 `UI file does not exist`：用 Qt6 `rcc` 将 Arch/Draft/Help/Import/Material/OpenSCAD/Tux 共 7 个 `.qrc` 编成 C++ 并链接成 `libmodqrc.so`（自带 `qInitResources` 静态构造器），放进 APK 原生库目录由 `libpywrap` 启动时 `dlopen` 注册。
 
 ## 安装
@@ -20,7 +20,8 @@
 - APK 见 GitHub Releases（`FreeCAD-26.3-android-arm64-fixed.apk`）。本包使用统一调试签名（证书 SHA-256：`9c0dbe75bdd9397ed171b8562105d9d51e814753ef9b488634cf0fb60524f066`），同签名可直接 `adb install -r` 覆盖保数据。
 - 首次冷启动会自动解压约 2870 个 Mod Python 文件（几秒），之后秒开。Android 17 若弹 16KB 提示点“不再显示”即可。
 - 后续 v27–v29 修复：为 `libCoin.so` 增加 `eglBindAPI` 映射（桌面 `EGL_OPENGL_API` 映射到 `EGL_OPENGL_ES_API`）与 `eglGetProcAddress` 重定向到 gl4es `dlsym` 函数表，解决打开样例 3D 文档时 Coin `cc_glglue` 函数指针为空导致的 SIGSEGV；内嵌补充 `CAM/Fem/BIM` 缺失的工作台图标（标记 `.modfix26-v3`）。
-- 当前已知小项：可选 `WizardShaft` 因未内置 `numpy` 跳过；部分 Draft `hasattr` 会打印 `bad any cast` Python 属性异常堆栈但不影响进程存活。
+- 后续 v31 修复（`src/service_fix.cpp`）：样例恢复时报 `Failed to restore ...: unknown exception`、Draft `hasattr` 报 `bad any cast`、3D 视口只有背景灰色的根因是 `Base::ServiceProvider::provide<T>()` 内部 `std::any` 的跨 DSO RTTI 指针比较（`_LIBCPP_TYPEINFO_COMPARISON_IMPLEMENTATION=1` 只比 `type_info` 内字符串指针）失败抛 `std::bad_any_cast`。`libpywrap` 对全部 8 个 `ServiceProvider::provide` 模板实例做 GOT 钩子，先调用原函数，若抛异常或未取到指针则回退遍历 `std::map<std::string, std::deque<ServiceDescriptor>>`，调用 `any` 自身 handler 的 `_TypeInfo` 与 `_Get`（传入 any 自己的 `type_info` 地址）安全取出真实服务指针，全部 8 个键名对应服务恢复正常。
+- 当前已知小项：可选 `WizardShaft` 因未内置 `numpy` 跳过。
 
 ## 复现构建
 

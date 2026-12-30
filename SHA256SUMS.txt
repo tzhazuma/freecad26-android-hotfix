@@ -1,1 +1,1 @@
-ccd6d235793cf94a5a95bcc1890c21c0268d0a86268e7c6f49421787aa038814  FreeCAD-26.3-android-arm64-fixed.apk
+f6fabff215534a1010bb5813f89e89730ec4c3fd569e80b3aea19532503cac37  FreeCAD-26.3-android-arm64-fixed.apk

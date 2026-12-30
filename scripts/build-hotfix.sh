@@ -79,7 +79,8 @@ ASM
 (cd "$WORK" && $NDKBIN/clang --target=aarch64-linux-android31 -c mfblob.S -o mfblob.o)
 $NDKBIN/clang++ --target=aarch64-linux-android31 -fPIC -O2 -std=c++17 -c "$HERE/src/paths_fix.cpp" -o "$WORK/paths_fix.o"
 $NDKBIN/clang --target=aarch64-linux-android31 -fPIC -O2 -c "$HERE/src/pywrap_clean.c" -o "$WORK/pywrap_clean.o"
-$NDKBIN/clang++ --target=aarch64-linux-android31 -shared -Wl,-z,noexecstack "$WORK/pywrap_clean.o" "$WORK/paths_fix.o" "$WORK/mfblob.o" -o "$WORK/libpywrap.so" -llog -ldl -lz
+$NDKBIN/clang++ --target=aarch64-linux-android31 -fPIC -O2 -std=c++17 -c "$HERE/src/service_fix.cpp" -o "$WORK/service_fix.o"
+$NDKBIN/clang++ --target=aarch64-linux-android31 -shared -Wl,-z,noexecstack "$WORK/pywrap_clean.o" "$WORK/service_fix.o" "$WORK/paths_fix.o" "$WORK/mfblob.o" -o "$WORK/libpywrap.so" -llog -ldl -lz -lc++_shared
 $PATCHELF --add-needed libpywrap.so "$LIB/libFreeCADBase.so"
 
 python3 - "$BASE_APK" "$WORK" << 'PY'

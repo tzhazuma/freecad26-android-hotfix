@@ -270,7 +270,25 @@ static void install_coin_hooks(void) {
     hook_pat("libCoin.so", "eglGetProcAddress", my_coin_eglGetProcAddress, (void**)&orig_coin_eglGetProcAddress);
 }
 
+
+extern void *orig_provide_0, *orig_provide_1, *orig_provide_2, *orig_provide_3;
+extern void *orig_provide_4, *orig_provide_5, *orig_provide_6, *orig_provide_7;
+extern void my_provide_0(void), my_provide_1(void), my_provide_2(void), my_provide_3(void);
+extern void my_provide_4(void), my_provide_5(void), my_provide_6(void), my_provide_7(void);
+
+static void install_provide_hooks(void) {
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideIN3App23CustomAttributeProviderEEEPT_v", (void*)my_provide_0, &orig_provide_0);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideIN3App19PseudoShapeProviderEEEPT_v", (void*)my_provide_1, &orig_provide_1);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideIN3App20CenterOfMassProviderEEEPT_v", (void*)my_provide_2, &orig_provide_2);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideIN3App26SubObjectPlacementProviderEEEPT_v", (void*)my_provide_3, &orig_provide_3);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideIN3Gui15StyleParameters16ParameterManagerEEEPT_v", (void*)my_provide_4, &orig_provide_4);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideIN4Part22PreviewUpdateSchedulerEEEPT_v", (void*)my_provide_5, &orig_provide_5);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideINS_11Translation10TranslatorEEEPT_v", (void*)my_provide_6, &orig_provide_6);
+    hook_pat("", "_ZNK4Base15ServiceProvider7provideINS_16ConsoleSingleton6BridgeEEEPT_v", (void*)my_provide_7, &orig_provide_7);
+}
+
 static void do_hooks(void) {
+    install_provide_hooks();
     install_coin_hooks();
     hook_pat("libFreeCADBase.so", "Py_InitializeFromConfig", hook_InitFromConfig, (void**)&orig_InitFromConfig);
     hook_pat("", "PyRun_StringFlags", my_PyRun_StringFlags, (void**)&orig_PyRun_StringFlags);
