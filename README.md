@@ -20,8 +20,11 @@
 - APK 见 GitHub Releases（`FreeCAD-26.3-android-arm64-fixed.apk`）。本包使用统一调试签名（证书 SHA-256：`9c0dbe75bdd9397ed171b8562105d9d51e814753ef9b488634cf0fb60524f066`），同签名可直接 `adb install -r` 覆盖保数据。
 - 首次冷启动会自动解压约 2870 个 Mod Python 文件（几秒），之后秒开。Android 17 若弹 16KB 提示点“不再显示”即可。
 - 后续 v27–v29 修复：为 `libCoin.so` 增加 `eglBindAPI` 映射（桌面 `EGL_OPENGL_API` 映射到 `EGL_OPENGL_ES_API`）与 `eglGetProcAddress` 重定向到 gl4es `dlsym` 函数表，解决打开样例 3D 文档时 Coin `cc_glglue` 函数指针为空导致的 SIGSEGV；内嵌补充 `CAM/Fem/BIM` 缺失的工作台图标（标记 `.modfix26-v3`）。
-- 后续 v31 修复（`src/service_fix.cpp`）：样例恢复时报 `Failed to restore ...: unknown exception`、Draft `hasattr` 报 `bad any cast`、3D 视口只有背景灰色的根因是 `Base::ServiceProvider::provide<T>()` 内部 `std::any` 的跨 DSO RTTI 指针比较（`_LIBCPP_TYPEINFO_COMPARISON_IMPLEMENTATION=1` 只比 `type_info` 内字符串指针）失败抛 `std::bad_any_cast`。`libpywrap` 对全部 8 个 `ServiceProvider::provide` 模板实例做 GOT 钩子，先调用原函数，若抛异常或未取到指针则回退遍历 `std::map<std::string, std::deque<ServiceDescriptor>>`，调用 `any` 自身 handler 的 `_TypeInfo` 与 `_Get`（传入 any 自己的 `type_info` 地址）安全取出真实服务指针，全部 8 个键名对应服务恢复正常。
-- 当前已知小项：可选 `WizardShaft` 因未内置 `numpy` 跳过。
+- 后续 v31 修复（`src/service_fix.cpp`）：Python 层 `bad any cast`（Draft `hasattr`/`getattr` 大量报错）的根因是 `Base::ServiceProvider::provide<T>()` 内部 `std::any` 的跨 DSO RTTI 比较（NDK libc++ `_LIBCPP_TYPEINFO_COMPARISON_IMPLEMENTATION=1` 只比 `type_info` 内字符串指针地址，跨 `.so` 不一致）失败抛 `std::bad_any_cast`。`libpywrap` 对全部 8 个 `ServiceProvider::provide` 模板实例做纯 GOT 数据槽钩子（先调原函数，若抛异常或返回空则回退遍历 `ServiceProvider` 内部的 `std::map<std::string, std::deque<ServiceDescriptor>>`，用 `std::any` 自身 handler 的 `_TypeInfo` 与 `_Get` 回调并传入 any 自身的 `type_info` 指针安全取出真实服务指针）。真机实测：Python 日志中 `bad any cast` 计数为 0，打开 `EngineBlock.FCStd` 样例不再闪退，经 `touch` + `doc.recompute()` 后 36/36 个对象状态均为 `Up-to-date`、实体形状正常恢复。
+- 当前上游 `26.3` CI 包残留的底层问题（已在日志中定位到源码与栈，未用热修做高风险内存改写）：
+  - `afterRestore` 仍会打印 16 行 `Failed to restore ...: unknown exception`：这些对象在 `onDocumentRestored` 的附件扩展 `AttachExtension::isAttacherActive()` 中抛出 `Attacher::ExceptionCancel`（上游继承自 `Base::Exception`，`isAttacherActive` 本有 `catch (Base::Exception&)`），但官方 CI 包在 `libFreeCADBase.so` 内嵌了静态 `libc++abi`/`__cxa_throw`（与 `libc++_shared.so` 并存，`__cxa_init_primary_exception` 返回偏移后的头指针再经私有 unwinder 入口处理），异常人格函数/运行时混用导致该 typed catch 未被选中，被 `Document.cpp:2324` 的 `catch(...)` 记录；不影响后续 Python 层重算。
+  - 官方包的 3D 视口仍显示 Qt 背景灰色：Qt 平台插件 `libplugins_platforms_qtforandroid` 的 `QAndroidPlatformOpenGLContext` 报 `makeCurrent(): no EGLSurface` 与 `QRhiGles2: Failed to make context current` / `Failed to create QRhi for QBackingStoreRhiSupport`（EGL context 和窗口 surface 创建本身返回成功，是 Qt 窗口 Java Surface/ANativeWindow 生命周期状态问题），因此 Coin 视口未能合成进 Qt 画面。
+  - 可选 `WizardShaft` 因未内置 `numpy` 跳过（仅工作台向导脚本提示，不影响主程序）。
 
 ## 复现构建
 
